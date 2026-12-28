@@ -1,0 +1,175 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<map version="1.10" tiledversion="1.12.2" orientation="orthogonal" renderorder="right-down" width="15" height="70" tilewidth="16" tileheight="16" infinite="0" nextlayerid="29" nextobjectid="1">
+ <properties>
+  <property name="AutomappingRadius" type="int" value="3"/>
+  <property name="MatchInOrder" type="bool" value="true"/>
+ </properties>
+ <tileset firstgid="1" source="../Tilesets/Paths.tsx"/>
+ <tileset firstgid="17" source=":/automap-tiles.tsx"/>
+ <tileset firstgid="22" source="../Tilesets/Grass.tsx"/>
+ <layer id="14" name="input1_path" width="15" height="70" visible="0">
+  <properties>
+   <property name="IgnoreDiagonalFlip" type="bool" value="true"/>
+   <property name="IgnoreHorizontalFlip" type="bool" value="true"/>
+   <property name="IgnoreVerticalFlip" type="bool" value="true"/>
+  </properties>
+  <data encoding="base64" compression="zlib">
+   eJztleEKwCAIhGX0/s889iMIMbU7G4P1QWzC7HZoJiLSBOPJu8j8t2nDQnJRv4wug6WZifsa/SJx9B/6mwoif16e52eXLgtS3/6sqi8So3h9pM+Zfkf9WufX69+qsz7zk4kr/a7GKF79xm9mObvmVab+CH+bz0yfrM7jKl0WVJPxy+gyMHOysp+tvaO5grJyD1TNZ703MjcRmHuB8cvoMhy/+X0jf7t0D9/nBl8ABQE=
+  </data>
+ </layer>
+ <layer id="18" name="input1_path" width="15" height="70" visible="0">
+  <properties>
+   <property name="IgnoreDiagonalFlip" type="bool" value="true"/>
+   <property name="IgnoreHorizontalFlip" type="bool" value="true"/>
+   <property name="IgnoreVerticalFlip" type="bool" value="true"/>
+  </properties>
+  <data encoding="base64" compression="zlib">
+   eJztlOEKwCAIhH2D3v9t92sQUnadmhv0QQxbVx5aIiJNOFo3WP1pPDlXaT2MzkRiPfQ8Gq/y0GsiWPmzdJafrHO9MPV9v1H1ZWIWq49mOVv/kHjUC1b/Rt31yJxPaT1Y9evXzDRZ7xVSfwbU30iT6Xc0l9HPf9B6Yc/05lzllX0nI/sZ3TsC1J/OI8Lvjr+M+7sTV2k9XL/4vlXay/d5AEcVFCk=
+  </data>
+ </layer>
+ <layer id="19" name="input1_path" width="15" height="70" visible="0">
+  <properties>
+   <property name="IgnoreDiagonalFlip" type="bool" value="true"/>
+   <property name="IgnoreHorizontalFlip" type="bool" value="true"/>
+   <property name="IgnoreVerticalFlip" type="bool" value="true"/>
+  </properties>
+  <data encoding="base64" compression="zlib">
+   eJztlOEKwCAIhO39X3q/BiFl16m5QR/EsHXloSUi0oSjdYPVn8aTc5XWw+hMJNZDz6PxKg+9JoKVP0tn+ck61wtT3/cbVV8mZrH6aJaz9Q+JR71g9W/UXY/M+ZTWg1W/fs1Mk/VeIfVnQP2NNJl+R3MZ/fwHrRf2TG/OVV7ZdzKyn9G9I0D96Twi/O74y7i/O3GV1sP1i+9bpb18nwfx3gFZ
+  </data>
+ </layer>
+ <layer id="20" name="input1_path" width="15" height="70" visible="0">
+  <properties>
+   <property name="IgnoreDiagonalFlip" type="bool" value="true"/>
+   <property name="IgnoreHorizontalFlip" type="bool" value="true"/>
+   <property name="IgnoreVerticalFlip" type="bool" value="true"/>
+  </properties>
+  <data encoding="base64" compression="zlib">
+   eJztlOEKwCAIhH2C3v9x92sQUnadmhv0QQxbVx5aIiJNOFo3WP1pPDlXaT2MzkRiPfQ8Gq/y0GsiWPmzdJafrHO9MPV9v1H1ZWIWq49mOVv/kHjUC1b/Rt31yJxPaT1Y9evXzDRZ7xVSfwbU30iT6Xc0l9HPf9B6Yc/05lzllX0nI/sZ3TsC1J/OI8Lvjr+M+7sTV2k9XL/4vlXay/d5AGWQEtE=
+  </data>
+ </layer>
+ <layer id="21" name="input1_path" width="15" height="70">
+  <properties>
+   <property name="IgnoreDiagonalFlip" type="bool" value="true"/>
+   <property name="IgnoreHorizontalFlip" type="bool" value="true"/>
+   <property name="IgnoreVerticalFlip" type="bool" value="true"/>
+  </properties>
+  <data encoding="base64" compression="zlib">
+   eJztlOEKwCAIhH2B3v9192sQUnadmhv0QQxbVx5aIiJNOFo3WP1pPDlXaT2MzkRiPfQ8Gq/y0GsiWPmzdJafrHO9MPV9v1H1ZWIWq49mOVv/kHjUC1b/Rt31yJxPaT1Y9evXzDRZ7xVSfwbU30iT6Xc0l9HPf9B6Yc/05lzllX0nI/sZ3TsC1J/OI8Lvjr+M+7sTV2k9XL/4vlXay/d5AIQLEXk=
+  </data>
+ </layer>
+ <layer id="4" name="input1_path" width="15" height="70" visible="0">
+  <properties>
+   <property name="IgnoreDiagonalFlip" type="bool" value="true"/>
+   <property name="IgnoreHorizontalFlip" type="bool" value="true"/>
+   <property name="IgnoreVerticalFlip" type="bool" value="true"/>
+  </properties>
+  <data encoding="base64" compression="zlib">
+   eJztlOEKwCAIhH2A3v9592sQUnadmhv0QQxbVx5aIiJNOFo3WP1pPDlXaT2MzkRiPfQ8Gq/y0GsiWPmzdJafrHO9MPV9v1H1ZWIWq49mOVv/kHjUC1b/Rt31yJxPaT1Y9evXzDRZ7xVSfwbU30iT6Xc0l9HPf9B6Yc/05lzllX0nI/sZ3TsC1J/OI8Lvjr+M+7sTV2k9XL/4vlXay/d5AKKGECE=
+  </data>
+ </layer>
+ <layer id="5" name="input1_path" width="15" height="70" visible="0">
+  <properties>
+   <property name="IgnoreDiagonalFlip" type="bool" value="true"/>
+   <property name="IgnoreHorizontalFlip" type="bool" value="true"/>
+   <property name="IgnoreVerticalFlip" type="bool" value="true"/>
+  </properties>
+  <data encoding="base64" compression="zlib">
+   eJztlOEKwCAIhP3f+7/vfg1Cyq5Tc4M+iGHrykNLRKQJR+sGqz+NJ+cqrYfRmUish55H41Ueek0EK3+WzvKTda4Xpr7vN6q+TMxi9dEsZ+sfEo96werfqLsemfMprQerfv2amSbrvULqz4D6G2ky/Y7mMvr5D1ov7JnenKu8su9kZD+je0eA+tN5RPjd8Zdxf3fiKq2H6xfft0p7+T4PwQEOyQ==
+  </data>
+ </layer>
+ <layer id="6" name="input1_path" width="15" height="70" visible="0">
+  <properties>
+   <property name="IgnoreDiagonalFlip" type="bool" value="true"/>
+   <property name="IgnoreHorizontalFlip" type="bool" value="true"/>
+   <property name="IgnoreVerticalFlip" type="bool" value="true"/>
+  </properties>
+  <data encoding="base64" compression="zlib">
+   eJztlOEKwCAIhP3d+z/wfg1Cyq5Tc4M+iGHrykNLRKQJR+sGqz+NJ+cqrYfRmUish55H41Ueek0EK3+WzvKTda4Xpr7vN6q+TMxi9dEsZ+sfEo96werfqLsemfMprQerfv2amSbrvULqz4D6G2ky/Y7mMvr5D1ov7JnenKu8su9kZD+je0eA+tN5RPjd8Zdxf3fiKq2H6xfft0p7+T4P33wNcQ==
+  </data>
+ </layer>
+ <layer id="7" name="input1_path" width="15" height="70" visible="0">
+  <properties>
+   <property name="IgnoreDiagonalFlip" type="bool" value="true"/>
+   <property name="IgnoreHorizontalFlip" type="bool" value="true"/>
+   <property name="IgnoreVerticalFlip" type="bool" value="true"/>
+  </properties>
+  <data encoding="base64" compression="zlib">
+   eJztlOEKwCAIhP3b+7/wfg1Cyq5Tc4M+iGHrykNLRKQJR+sGqz+NJ+cqrYfRmUish55H41Ueek0EK3+WzvKTda4Xpr7vN6q+TMxi9dEsZ+sfEo96werfqLsemfMprQerfv2amSbrvULqz4D6G2ky/Y7mMvr5D1ov7JnenKu8su9kZD+je0eA+tN5RPjd8Zdxf3fiKq2H6xfft0p7+T4P/fcMGQ==
+  </data>
+ </layer>
+ <layer id="8" name="input1_path" width="15" height="70" visible="0">
+  <properties>
+   <property name="IgnoreDiagonalFlip" type="bool" value="true"/>
+   <property name="IgnoreHorizontalFlip" type="bool" value="true"/>
+   <property name="IgnoreVerticalFlip" type="bool" value="true"/>
+  </properties>
+  <data encoding="base64" compression="zlib">
+   eJztlOEKwCAIhP3Z+z/xfg1Cyq5Tc4M+iGHrykNLRKQJR+sGqz+NJ+cqrYfRmUish55H41Ueek0EK3+WzvKTda4Xpr7vN6q+TMxi9dEsZ+sfEo96werfqLsemfMprQerfv2amSbrvULqz4D6G2ky/Y7mMvr5D1ov7JnenKu8su9kZD+je0eA+tN5RPjd8Zdxf3fiKq2H6xfft0p7+T4PHIEKwQ==
+  </data>
+ </layer>
+ <layer id="9" name="input1_path" width="15" height="70" visible="0">
+  <properties>
+   <property name="IgnoreDiagonalFlip" type="bool" value="true"/>
+   <property name="IgnoreHorizontalFlip" type="bool" value="true"/>
+   <property name="IgnoreVerticalFlip" type="bool" value="true"/>
+  </properties>
+  <data encoding="base64" compression="zlib">
+   eJztlOEKwCAIhP3X+7/xfg1Cyq5Tc4M+iGHrykNLRKQJR+sGqz+NJ+cqrYfRmUish55H41Ueek0EK3+WzvKTda4Xpr7vN6q+TMxi9dEsZ+sfEo96werfqLsemfMprQerfv2amSbrvULqz4D6G2ky/Y7mMvr5D1ov7JnenKu8su9kZD+je0eA+tN5RPjd8Zdxf3fiKq2H6xfft0p7+T4POvwJaQ==
+  </data>
+ </layer>
+ <layer id="10" name="input1_path" width="15" height="70" visible="0">
+  <properties>
+   <property name="IgnoreDiagonalFlip" type="bool" value="true"/>
+   <property name="IgnoreHorizontalFlip" type="bool" value="true"/>
+   <property name="IgnoreVerticalFlip" type="bool" value="true"/>
+  </properties>
+  <data encoding="base64" compression="zlib">
+   eJztlOEKwCAIhP3V+z/yfg1Cyq5Tc4M+iGHrykNLRKQJR+sGqz+NJ+cqrYfRmUish55H41Ueek0EK3+WzvKTda4Xpr7vN6q+TMxi9dEsZ+sfEo96werfqLsemfMprQerfv2amSbrvULqz4D6G2ky/Y7mMvr5D1ov7JnenKu8su9kZD+je0eA+tN5RPjd8Zdxf3fiKq2H6xfft0p7+T4PWXcIEQ==
+  </data>
+ </layer>
+ <layer id="11" name="input1_path" width="15" height="70" visible="0">
+  <properties>
+   <property name="IgnoreDiagonalFlip" type="bool" value="true"/>
+   <property name="IgnoreHorizontalFlip" type="bool" value="true"/>
+   <property name="IgnoreVerticalFlip" type="bool" value="true"/>
+  </properties>
+  <data encoding="base64" compression="zlib">
+   eJztlOEKwCAIhP3T+7/yfg1Cyq5Tc4M+iGHrykNLRKQJR+sGqz+NJ+cqrYfRmUish55H41Ueek0EK3+WzvKTda4Xpr7vN6q+TMxi9dEsZ+sfEo96werfqLsemfMprQerfv2amSbrvULqz4D6G2ky/Y7mMvr5D1ov7JnenKu8su9kZD+je0eA+tN5RPjd8Zdxf3fiKq2H6xfft0p7+T4Pd/IGuQ==
+  </data>
+ </layer>
+ <layer id="12" name="input1_path" width="15" height="70" visible="0">
+  <properties>
+   <property name="IgnoreDiagonalFlip" type="bool" value="true"/>
+   <property name="IgnoreHorizontalFlip" type="bool" value="true"/>
+   <property name="IgnoreVerticalFlip" type="bool" value="true"/>
+  </properties>
+  <data encoding="base64" compression="zlib">
+   eJztlOEKwCAIhIXe/533axBSdp2aG/RBDFtXHloiIk04WjdY/Wk8OVdpPYzORGI99Dwar/LQayJY+bN0lp+sc70w9X2/UfVlYharj2Y5W/+QeNQLVv9G3fXInE9pPVj169fMNFnvFVJ/BtTfSJPpdzSX0c9/0Hphz/TmXOWVfScj+xndOwLUn84jwu+Ov4z7uxNXaT1cv/i+VdrL93kAtOgECQ==
+  </data>
+ </layer>
+ <layer id="13" name="input1_path" width="15" height="70" visible="0">
+  <properties>
+   <property name="IgnoreDiagonalFlip" type="bool" value="true"/>
+   <property name="IgnoreHorizontalFlip" type="bool" value="true"/>
+   <property name="IgnoreVerticalFlip" type="bool" value="true"/>
+  </properties>
+  <data encoding="base64" compression="zlib">
+   eJztlOEKwCAIhKX3f+j9GoSUXafmBn0Qw9aVh5aISBOO1g1WfxpPzlVaD6MzkVgPPY/Gqzz0mghW/iyd5SfrXC9Mfd9vVH2ZmMXqo1nO1j8kHvWC1b9Rdz0y51NaD1b9+jUzTdZ7hdSfAfU30mT6Hc1l9PMftF7YM705V3ll38nIfkb3jgD1p/OI8LvjL+P+7sRVWg/XL75vlfbyfR7TYwKx
+  </data>
+ </layer>
+ <layer id="1" name="input1_path" width="15" height="70">
+  <properties>
+   <property name="IgnoreDiagonalFlip" type="bool" value="true"/>
+   <property name="IgnoreHorizontalFlip" type="bool" value="true"/>
+   <property name="IgnoreVerticalFlip" type="bool" value="true"/>
+  </properties>
+  <data encoding="base64" compression="zlib">
+   eJztVNsRgCAMYwU2cBRGcRRHcRRHcRT98Y7r2UdKET/ID1pDEqSQ0gSCnFIZnQHBW15a0zgcX9ORNBAOimgdq96o3kD2QZrPjRrPm8sLqV+RjMi+Wnq+Ry9Lmb70ieJFAPWy3D0e3V7wnl/63novaD4TNnj/W+sZH7lfWf52VM+rwNuNXivn+WjUnj1w65/VcxF429scRXsBchRuTu3tRSYjrXP8XqB5uHxR+t56lP9X67XWoxG9nol/4AJ8NBz2
+  </data>
+ </layer>
+ <layer id="2" name="output1_path" width="15" height="70">
+  <data encoding="base64" compression="zlib">
+   eJztlcsNwjAMQFNKQz64rMAojJJROkpGySiMUs4vx8qiJrzbu0R+sqw4d4y7c6+DT5jiOljvDb0ff8M3+FN7Jk0W9C7o/TUCegN6A/YbjO/Xo9ej16PXG++N6I3ojeiNxnsTehN6E3qT8d6M3ozejN5svPcy2P87D9YrvVd4gxfdiXQR3Ktg34J7FdyzNdbeK7zBi+5Euky9V3iDF92JdHn0Xr8xx59zsQO05RXu
+  </data>
+ </layer>
+</map>

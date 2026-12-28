@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<map version="1.10" tiledversion="1.12.2" orientation="orthogonal" renderorder="right-down" width="30" height="30" tilewidth="16" tileheight="16" infinite="0" nextlayerid="7" nextobjectid="4">
+ <tileset firstgid="1" source="../Tilesets/Paths.tsx"/>
+ <tileset firstgid="17" source="../Tilesets/Grass.tsx"/>
+ <tileset firstgid="33" source="../Tilesets/Rocks.tsx"/>
+ <tileset firstgid="49" source="../Tilesets/UTILITY_TILES.tsx"/>
+ <layer id="2" name="grass" width="30" height="30">
+  <data encoding="base64" compression="zlib">
+   eJytVkkOwjAMzBe60ZSWkv+/kkaKJWPGS4DDCFMlXsZjt0NK6X5huFAuPJqNcGf2wezRuFOYnZm9X5jB+RH4nNrvKs7K+zuzN3bvFxyd5xEX5Yu4c7uXG++y9ool4Ofh9NQC+V9BrDW964HjyezTyS2D57fOPFF9E/Nt5aDdp755GqJad+ecBi236o+0tP3Bp6YVjxsUv3cmEG5K72UPke6tPlA9i1FbhAuKq9Xq5bUFbIK1P9GORHX19IR493RVGF+1F5rGR+EX5WL1WtZ/sn5ynnvnoMLafRHevfnQOKHnKGfy7ek/p8935lNwou3gaJ1RUB20m6Uu0Twg7XKQL9qxci7r/4iuS0cdPIbkDtWwix54c096y8A/+aN+kMa1fbQk+12INCb16vXAw5k+NfzNHCJkpXbZc0u/lZ8SjMX9RL6dph9qlf55H3geSE+a5utzbd7lfA7g7Kz41+KRviS/8psoMkco3tm4iO7okvC+PZOuJQs7403WqMHatzR7OeiT81TAMw7eV8mBNuNyr3IuyT7Se/9fJGpBww==
+  </data>
+ </layer>
+ <layer id="1" name="path" width="30" height="30">
+  <data encoding="base64" compression="zlib">
+   eJxjYBiZgJuBoYELCwaKP6ClvUA7FJgYGBzQMReN7QX6S4ELYg8Yc0LdQWt70QHXCLMXFu5A2oGe9o6CUTAKRsEoGAWjYBSMglFADAAA6IoMUQ==
+  </data>
+ </layer>
+ <layer id="3" name="objects" width="30" height="30">
+  <data encoding="base64" compression="zlib">
+   eJzt0EENAAAIxDCs4N8kXxxwIa2CZVUZ+jpgSWr5xFcAAMgy+XQAZA==
+  </data>
+ </layer>
+ <layer id="4" name="collision" width="30" height="30">
+  <data encoding="base64" compression="zlib">
+   eJzt0EENAAAIxDAs4d8cXxxwIa2CZVUZ+jpgSWr5xFcAAMgyXCEAlA==
+  </data>
+ </layer>
+ <objectgroup id="6" name="utility">
+  <object id="1" gid="50" x="81.75" y="93.75" width="12.25" height="11.5">
+   <properties>
+    <property name="dialogue_path" value="Rock1"/>
+   </properties>
+  </object>
+  <object id="2" gid="50" x="65.625" y="29.75" width="12.25" height="11.5">
+   <properties>
+    <property name="dialogue_path" value="Rock2"/>
+   </properties>
+  </object>
+  <object id="3" gid="50" x="146.375" y="45.5" width="12.25" height="11.5">
+   <properties>
+    <property name="dialogue_path" value="Rock3"/>
+   </properties>
+  </object>
+ </objectgroup>
+</map>

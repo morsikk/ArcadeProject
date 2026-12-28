@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<map version="1.10" tiledversion="1.12.2" orientation="orthogonal" renderorder="right-down" width="7" height="7" tilewidth="16" tileheight="16" infinite="0" nextlayerid="9" nextobjectid="1">
+ <tileset firstgid="1" source=":/automap-tiles.tsx"/>
+ <tileset firstgid="6" source="../Tilesets/Grass.tsx"/>
+ <layer id="8" name="input1_grass" width="7" height="7" visible="0">
+  <properties>
+   <property name="IgnoreDiagonalFlip" type="bool" value="true"/>
+   <property name="IgnoreHorizontalFlip" type="bool" value="true"/>
+   <property name="IgnoreVerticalFlip" type="bool" value="true"/>
+  </properties>
+  <data encoding="base64" compression="zlib">
+   eJyFy7kNACAMBEFnvOan/1ZBYmO80mmiE3k59BjkX8SEGdX4FazYsBu/gRMX7rsDPmwA0w==
+  </data>
+ </layer>
+ <layer id="7" name="input1_path" width="7" height="7">
+  <properties>
+   <property name="IgnoreDiagonalFlip" type="bool" value="true"/>
+   <property name="IgnoreHorizontalFlip" type="bool" value="true"/>
+   <property name="IgnoreVerticalFlip" type="bool" value="true"/>
+  </properties>
+  <data encoding="base64" compression="zlib">
+   eJxjYIAAZhw0LoBL/UDoAwAROAAu
+  </data>
+ </layer>
+ <layer id="6" name="output1_grass" width="7" height="7">
+  <data encoding="base64" compression="zlib">
+   eJxjYIAANhw0LoBL/UDoAwAhrABb
+  </data>
+ </layer>
+</map>
