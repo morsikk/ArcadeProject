@@ -172,7 +172,7 @@ class Player(arcade.Sprite):
     def update_animation(self, delta_time):
         if not self.walking:
             return
-        self.anim_time += delta_time * (self.RUN_MULT if self.running else 1)
+        self.anim_time += delta_time * (2 if self.running else 1)
         if self.anim_time >= self.ANIM_FRAME_TIME:
             self.anim_time = 0.0
             sequence = [0, 1, 2, 1]
@@ -212,7 +212,7 @@ class Player(arcade.Sprite):
         if not self.is_moving:
             return False
 
-        speed = self.speed
+        speed = self.speed * (2 if self.running else 1)
 
         if self.center_x < self.target_x:
             self.center_x = min(self.center_x + speed, self.target_x)
