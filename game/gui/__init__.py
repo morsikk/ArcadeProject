@@ -1,6 +1,6 @@
-from .dialogue import DialogueManager
+from ..dialogue import DialogueManager
 from .dialogue_box import DialogueBox
-from .formatting import DEFAULT_COLOR, Style, parse_formatting
+from ..formatting import DEFAULT_COLOR, Style, parse_formatting
 from .panel import NineSlicePanel
 from .text import PixelText
 

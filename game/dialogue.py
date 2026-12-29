@@ -6,9 +6,9 @@ from .formatting import parse_formatting
 
 class DialogueManager:
     """
-    Управляет загрузкой диалогов из JSON и состоянием активного диалога.
+    Загружает диалоги из JSON и управляет активным диалогом.
 
-    Реплики в JSON могут быть как строкой, так и одноэлементным списком —
+    Каждая реплика в JSON может быть строкой или одноэлементным списком;
     нормализация выполняется один раз при загрузке.
     """
 
@@ -18,12 +18,13 @@ class DialogueManager:
         self.box = box
 
         self.data = {}
-
         self.active = False
         self.lines = []
         self.index = 0
 
         self._load()
+
+    # ------------------------------------------------------------------ loading
 
     def _load(self):
         path = DIALOGS_DIR / f"{self.level_name}.json"
@@ -41,27 +42,25 @@ class DialogueManager:
 
     @staticmethod
     def _normalize(data):
-        """Приводит все наборы реплик к виду «список строк»."""
+        """Приводит каждый набор реплик к виду «список строк»."""
         result = {}
         for key, entry in data.items():
-            dialogues = entry.get("dialogues") or []
             normalized = []
-            for chunk in dialogues:
+            for chunk in entry.get("dialogues") or []:
                 if isinstance(chunk, str):
                     chunk = [chunk]
                 chunk = [
-                    (c[0] if isinstance(c, (list, tuple)) and len(c) == 1 else c)
+                    c[0] if isinstance(c, (list, tuple)) and len(c) == 1 else c
                     for c in chunk
                 ]
                 normalized.append(chunk)
             result[key] = {"dialogues": normalized}
         return result
 
+    # ------------------------------------------------------------------ state
+
     def dialog_index_for(self, dialogue_path):
-        """
-        Выбор набора реплик. Пока всегда возвращает первый набор —
-        точка расширения для ветвления по флагам.
-        """
+        """Выбор набора реплик. Точка расширения для ветвления по флагам."""
         return 0
 
     def on_dialogue_started(self, dialogue_path):
@@ -71,12 +70,14 @@ class DialogueManager:
     def _show_current(self):
         if self.box and self.active and self.lines:
             raw = self.lines[self.index]
-            clean, color_map = parse_formatting(raw)
-            self.box.show(clean, color_map)
+            clean, color_map, pause_map, forced_reply = parse_formatting(raw)
+            self.box.show(clean, color_map, pause_map, forced_reply)
 
     def _hide_box(self):
         if self.box:
             self.box.hide()
+
+    # ------------------------------------------------------------------ public
 
     def start(self, dialogue_path):
         entry = self.data.get(dialogue_path)
@@ -96,28 +97,23 @@ class DialogueManager:
             return False
 
         self.lines = list(chunk)
-
         self.on_dialogue_started(dialogue_path)
-
         self.index = 0
         self.active = True
-
         self._show_current()
         return True
 
-    def start_str(self, phrase: str):
+    def start_str(self, raw_text):
         """Показывает одну реплику напрямую, минуя JSON."""
-        if not phrase:
+        if self.active:
+            return False
+        if not raw_text:
             print("[WARN] Пустая реплика для start_str")
             return False
 
-        self.lines = [phrase]
-        self.on_dialogue_started("<inline>")
-
-        self.index = 0
+        clean_text, format_map, pause_map, forced_reply = parse_formatting(raw_text)
+        self.box.show(clean_text, format_map, pause_map, forced_reply)
         self.active = True
-
-        self._show_current()
         return True
 
     def advance(self):

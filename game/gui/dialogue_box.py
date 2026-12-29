@@ -2,30 +2,18 @@ import arcade
 
 from paths import font, sound
 from settings import DIALOGUE_SOUND_VOLUME
-from .formatting import DEFAULT_COLOR, Style
+from ..formatting import DEFAULT_COLOR
 from .panel import NineSlicePanel
 from .text import PixelText
 
 
 class DialogueBox:
-    """
-    Отображает диалоговую панель и печатающийся текст.
-
-    Панель рисуется в игровых координатах через ui_camera, текст — в экранных
-    через default_camera, чтобы глифы оставались чёткими при любом масштабе.
-
-    Форматирование не парсится здесь: DialogueManager передаёт уже готовый
-    clean_text и format_map вида {индекс_символа: Style}.
-
-    Печать идёт «слогами»: символы копятся в буфере до гласной или до
-    MAX_BUFFER, после чего буфер сбрасывается и проигрывается звук.
-    """
-
     MARGIN = 4
     PADDING_X = 8
     PADDING_Y = 4
     LINE_SPACING = 4
     MAX_LINES = 3
+    TEXT_Y_OFFSET = 3
 
     FONT_PATH = font("Morsipix.ttf")
     FONT_FAMILY = "MorsiPix"
@@ -40,22 +28,9 @@ class DialogueBox:
     SOUND_VOLUME = DIALOGUE_SOUND_VOLUME
 
     VOWEL_SOUND_MAP = {
-        "а": "A",
-        "о": "O",
-        "у": "U",
-        "и": "I",
-        "э": "E",
-        "ы": "Y",
-        "е": "E",
-        "ё": "O",
-        "ю": "U",
-        "я": "A",
-        "a": "E",
-        "o": "O",
-        "u": "U",
-        "i": "I",
-        "e": "E",
-        "y": "Y",
+        "а": "A", "о": "O", "у": "U", "и": "I", "э": "E", "ы": "Y",
+        "е": "E", "ё": "O", "ю": "U", "я": "A",
+        "a": "E", "o": "O", "u": "U", "i": "I", "e": "E", "y": "Y",
     }
 
     def __init__(self, view_w, view_h):
@@ -66,32 +41,40 @@ class DialogueBox:
 
         self.panel = NineSlicePanel("gui/menu_block.png", cell=8)
         self.text_renderer = PixelText(self.FONT_PATH, self.FONT_FAMILY, self.FONT_SIZE)
-
         self._calibrate_font()
 
         self.visible = False
+        self._reset_state()
 
+        self.text_objects = []
+        self._width_cache = {}
+        self._load_sounds()
+
+    def _reset_state(self):
         self._raw_text = ""
         self._raw_format_map = {}
+        self._raw_pause_map = {}
+        self._raw_forced_reply = False
+
         self._full_lines = []
         self._line_styles = []
         self._visible_lines = []
         self._char_styles = {}
+        self._flat = []
         self._print_pos = 0
         self._print_total = 0
         self._typing = False
         self._char_timer = 0.0
         self._buffer = 0
         self._pending = []
-        self._flat = []
 
-        self.text_objects = []
-        self._width_cache = {}
-
-        self._load_sounds()
+        self._pause_map = {}
+        self._pause_remaining = 0.0
+        self._pause_forced = False
+        self._pause_triggered = set()
+        self._forced_reply = False
 
     def _calibrate_font(self):
-        """Подгоняет LINE_HEIGHT под реальную высоту глифов шрифта."""
         real_h = round(self.text_renderer.content_height(self.FONT_SIZE))
         self.GLYPH_MAX_HEIGHT = real_h
         self.LINE_HEIGHT = real_h
@@ -116,8 +99,9 @@ class DialogueBox:
         if key is not None:
             self._play_sound_key(key)
 
+    # ------------------------------------------------------------------ public
+
     def set_scale(self, scale, offset=None):
-        """Обновляет масштаб/смещение; при изменении перестраивает вёрстку."""
         if offset is not None:
             self.offset = offset
         if scale == self.scale and offset is None:
@@ -125,62 +109,94 @@ class DialogueBox:
         self.scale = scale
         self._width_cache.clear()
         if self.visible:
-            self._prepare_text(self._raw_text, self._raw_format_map)
+            self._prepare_text(
+                self._raw_text, self._raw_format_map,
+                self._raw_pause_map, self._raw_forced_reply,
+            )
             self._visible_lines = list(self._full_lines)
             self._typing = False
+            self._pause_remaining = 0.0
+            self._pause_forced = False
             self._rebuild_text()
 
-    def show(self, text, format_map=None):
-        """Показывает панель и запускает печать текста с нуля."""
+    def show(self, text, format_map=None, pause_map=None, forced_reply=False):
         self.visible = True
         self._raw_text = text
         self._raw_format_map = format_map or {}
-        self._prepare_text(text, self._raw_format_map)
+        self._raw_pause_map = pause_map or {}
+        self._raw_forced_reply = bool(forced_reply)
+        self._prepare_text(
+            text, self._raw_format_map, self._raw_pause_map, self._raw_forced_reply
+        )
         self._start_typing()
 
     def hide(self):
-        """Полностью сбрасывает состояние диалога."""
         self.visible = False
-        self._raw_text = ""
-        self._raw_format_map = {}
-        self._full_lines = []
-        self._line_styles = []
-        self._visible_lines = []
-        self._char_styles = {}
-        self._flat = []
-        self._print_pos = 0
-        self._print_total = 0
-        self._typing = False
-        self._buffer = 0
-        self._pending = []
+        self._reset_state()
         self.text_objects = []
 
-    def finish_typing(self):
-        """Мгновенно дописывает весь текст. Возвращает True, если печать шла."""
-        if not self._typing:
+    def finish_typing(self, allow_forced_pause_skip=False, by_x=False):
+        if not self._typing or self._forced_reply:
             return False
+
+        # X не должен проматывать текст, если впереди есть форсированная пауза
+        if by_x and self.has_forced_pause_ahead():
+            return False
+
+        if self._pause_remaining > 0.0 and self._pause_forced:
+            if not allow_forced_pause_skip:
+                return False
+
         self._typing = False
         self._print_pos = self._print_total
         self._buffer = 0
         self._pending = []
+        self._pause_remaining = 0.0
+        self._pause_forced = False
         self._visible_lines = list(self._full_lines)
         self._rebuild_text()
         self._play_sound_key("base")
         return True
 
+    def has_forced_pause_ahead(self):
+        if self._pause_remaining > 0.0 and self._pause_forced:
+            return True
+        for idx, (sec, forced) in self._pause_map.items():
+            if forced and idx >= self._print_pos and idx not in self._pause_triggered:
+                return True
+        return False
+
     @property
     def typing(self):
         return self._typing
 
+    def is_forced_paused(self):
+        return self._pause_remaining > 0.0 and self._pause_forced
+
+    def is_skip_locked(self):
+        return self._forced_reply and self._typing
+
+    # ------------------------------------------------------------------ update
+
     def update(self, delta_time):
-        """Продвигает печать с учётом таймера и буфера слога."""
         if not self.visible or not self._typing:
             return
+
+        if self._pause_remaining > 0.0:
+            self._pause_remaining -= delta_time
+            if self._pause_remaining > 0.0:
+                return
+            self._pause_remaining = 0.0
+            self._pause_forced = False
 
         self._char_timer += delta_time * self.CHARS_PER_SEC
         changed = False
 
         while self._char_timer >= 1.0 and self._print_pos < self._print_total:
+            if self._try_start_pause():
+                self._rebuild_text()
+                return
+
             self._char_timer -= 1.0
             ch = self._flat[self._print_pos][0]
 
@@ -206,11 +222,35 @@ class DialogueBox:
             self._flush_syllable()
             changed = True
 
-        if self._print_pos >= self._print_total and not self._pending:
+        if (
+            self._print_pos >= self._print_total
+            and not self._pending
+            and self._pause_remaining <= 0.0
+        ):
             self._typing = False
 
         if changed:
             self._rebuild_text()
+
+    def _try_start_pause(self):
+        """Возвращает True, если в текущей позиции стартовала пауза."""
+        if self._print_pos >= len(self._flat):
+            return False
+        if self._print_pos in self._pause_triggered:
+            return False
+        data = self._pause_map.get(self._print_pos)
+        if data is None:
+            return False
+        if self._pending:
+            self._flush_syllable()
+
+        seconds, forced = data
+        self._pause_triggered.add(self._print_pos)
+        self._pause_remaining = seconds
+        self._pause_forced = forced
+        return True
+
+    # ------------------------------------------------------------------ draw
 
     def draw_plate(self):
         if not self.visible:
@@ -224,19 +264,45 @@ class DialogueBox:
         for t in self.text_objects:
             t.draw()
 
-    def _prepare_text(self, text, format_map=None):
-        """Раскладывает текст на строки и строит плоский список символов для печати."""
+    # ------------------------------------------------------------------ text prep
+
+    def _prepare_text(self, text, format_map=None, pause_map=None, forced_reply=False):
         format_map = format_map or {}
+        pause_map = pause_map or {}
+
+        self._forced_reply = bool(forced_reply)
         self._full_lines, self._line_styles = self._wrap_text(text, format_map)
 
         self._flat = []
         self._char_styles = {}
+
+        clean_to_flat = {}
+        clean_pos = 0
         for li, line in enumerate(self._full_lines):
             for ci, ch in enumerate(line):
+                flat_idx = len(self._flat)
                 self._flat.append((ch, li, ci))
+                clean_to_flat[clean_pos] = flat_idx
                 st = self._line_styles[li][ci]
                 if st is not None and not st.is_default():
                     self._char_styles[(li, ci)] = st
+                clean_pos += 1
+
+        # Паузы заданы в координатах исходного clean-текста; переносим их
+        # на индексы "плоского" списка, пропуская пробелы и переносы строк.
+        adjusted = {}
+        for cidx, val in pause_map.items():
+            j = cidx
+            while j not in clean_to_flat and j < len(text):
+                j += 1
+            if j in clean_to_flat:
+                adjusted[clean_to_flat[j]] = val
+            elif self._flat:
+                adjusted[len(self._flat) - 1] = val
+        self._pause_map = adjusted
+        self._pause_triggered = set()
+        self._pause_remaining = 0.0
+        self._pause_forced = False
 
         self._print_total = sum(1 for (ch, _, _) in self._flat if ch != " ")
         self._print_pos = 0
@@ -249,11 +315,13 @@ class DialogueBox:
         self._char_timer = 0.0
         self._buffer = 0
         self._pending = []
+        self._pause_remaining = 0.0
+        self._pause_forced = False
+        self._pause_triggered = set()
         self._visible_lines = ["" for _ in self._full_lines]
         self._rebuild_text()
 
     def _update_visible_lines(self):
-        """Восстанавливает видимые строки по текущей позиции печати."""
         self._visible_lines = ["" for _ in self._full_lines]
         need = self._print_pos
         for ch, li, ci in self._flat:
@@ -264,7 +332,6 @@ class DialogueBox:
                 need -= 1
 
     def _flush_syllable(self):
-        """Проигрывает звук для накопленного слога и сбрасывает буфер."""
         if not self._pending:
             return
         vowel_found = any(ch in self.VOWELS for ch in self._pending)
@@ -277,6 +344,8 @@ class DialogueBox:
         self._buffer = 0
         self._update_visible_lines()
 
+    # ------------------------------------------------------------------ geometry
+
     def _plate_w(self):
         return self.view_w - 2 * self.MARGIN
 
@@ -284,13 +353,10 @@ class DialogueBox:
         return self.LINE_HEIGHT + self.LINE_SPACING
 
     def _plate_h(self):
-        """
-        Высота панели: MAX_LINES строк + межстрочные интервалы + рамка + отступы.
-
-        Учитывается (MAX_LINES - 1) интервалов между строками, чтобы не
-        добавлять лишний LINE_SPACING снизу.
-        """
-        text_h = self.MAX_LINES * self.LINE_HEIGHT + (self.MAX_LINES - 1) * self.LINE_SPACING
+        text_h = (
+            self.MAX_LINES * self.LINE_HEIGHT
+            + (self.MAX_LINES - 1) * self.LINE_SPACING
+        )
         return text_h + 2 * self.PADDING_Y + 2 * self.panel.cell
 
     def _plate_rect(self):
@@ -299,20 +365,15 @@ class DialogueBox:
         return x, y, self._plate_w(), self._plate_h()
 
     def _available_text_width(self):
-        """
-        Ширина, доступная под текст.
-        """
         _, _, inner_w, _ = self.panel.inner_rect(
             0, 0, self._plate_w(), self._plate_h(),
             pad_x=self.PADDING_X, pad_y=self.PADDING_Y,
         )
         return max(1, inner_w - 6)
 
+    # ------------------------------------------------------------------ measuring
+
     def _text_width(self, text):
-        """
-        Ширина строки в игровых пикселях при scale=1.
-        Используется только для переноса — поэтому кэшируется по тексту.
-        """
         text = text.rstrip(" ")
         if not text:
             return 0
@@ -325,11 +386,6 @@ class DialogueBox:
         return w
 
     def _text_width_screen(self, text, s):
-        """
-        Ширина строки в экранных пикселях в том же растре, что и отрисовка.
-        Нужна для сдвига цветных сегментов внутри строки: arcade.Text меряет
-        ширину уже с учётом округлённого raster_scale.
-        """
         text = text.rstrip(" ")
         if not text:
             return 0
@@ -339,20 +395,18 @@ class DialogueBox:
         if cached is not None:
             return cached
         t = arcade.Text(
-            text,
-            0,
-            0,
+            text, 0, 0,
             font_name=self.text_renderer.font,
             font_size=self.text_renderer.font_size * rs,
-            anchor_x="left",
-            anchor_y="top",
+            anchor_x="left", anchor_y="top",
         )
         w = t.content_width
         self._width_cache[key] = w
         return w
 
+    # ------------------------------------------------------------------ wrapping
+
     def _split_paragraphs(self, text, format_map):
-        """Разбивает текст на параграфы по '\\n', сохраняя стили по позициям."""
         paragraphs = []
         para_chars = []
         para_styles = []
@@ -370,7 +424,6 @@ class DialogueBox:
         return paragraphs
 
     def _split_words(self, para_text, para_style):
-        """Разбивает параграф на слова; пробелы — отдельные «слова»."""
         words = []
         cur = []
         cur_st = []
@@ -389,14 +442,12 @@ class DialogueBox:
         return words
 
     def _layout_paragraph(self, para_text, para_style, max_w, out_lines, out_styles):
-        """Набирает строки одного параграфа по словам с переносом."""
         if not para_text:
             out_lines.append("")
             out_styles.append([])
             return
 
         words = self._split_words(para_text, para_style)
-
         line = ""
         line_st = []
         for w_text, w_st in words:
@@ -415,7 +466,6 @@ class DialogueBox:
         out_styles.append(line_st[: len(stripped)])
 
     def _hard_wrap(self, line, styles, max_w, final_lines, final_styles):
-        """Режет строку посимвольно, если она не влезает даже одним словом."""
         if not line:
             final_lines.append("")
             final_styles.append([])
@@ -444,9 +494,7 @@ class DialogueBox:
             final_styles.append(cur_st[: len(stripped)])
 
     def _wrap_text(self, text, format_map):
-        """Переносит текст по ширине панели, сохраняя карту стилей."""
         max_w = self._available_text_width()
-
         paragraphs = self._split_paragraphs(text, format_map)
 
         out_lines = []
@@ -461,15 +509,9 @@ class DialogueBox:
 
         return final_lines[: self.MAX_LINES], final_styles[: self.MAX_LINES]
 
-    def _rebuild_text(self):
-        """
-        Пересоздаёт arcade.Text для всех видимых строк.
+    # ------------------------------------------------------------------ rendering
 
-        Панель живёт в игровых координатах, а текст — в экранных. Поэтому
-        левый верхний угол текста считается как смещение камеры плюс игровая
-        точка, умноженная на масштаб, и округляется до целых пикселей —
-        иначе глифы «плывут» при движении.
-        """
+    def _rebuild_text(self):
         self.text_objects = []
         if not self._visible_lines:
             return
@@ -482,11 +524,13 @@ class DialogueBox:
         screen_cy = oy + (self.view_h * s) / 2
 
         tx_game = x + self.PADDING_X + self.panel.cell
-        ty_game = y + h - self.PADDING_Y - self.panel.cell - self.LINE_SPACING / 2
+        ty_game = (
+            y + h - self.PADDING_Y - self.panel.cell
+            - self.LINE_SPACING / 2 + self.TEXT_Y_OFFSET
+        )
 
         tx_screen = round(screen_cx + tx_game * s)
         ty_screen = round(screen_cy + ty_game * s)
-
         line_h_screen = round(self._line_h() * s)
 
         for i, line in enumerate(self._visible_lines):
@@ -496,13 +540,8 @@ class DialogueBox:
             self._build_colored_line(line, i, tx_screen, y_line, s)
 
     def _build_colored_line(self, line, line_idx, x_screen, y_screen, s):
-        """
-        Режет строку на сегменты одинакового цвета и создаёт для каждого
-        отдельный arcade.Text. Смещение сегмента считается по ширине префикса
-        в экранных пикселях, чтобы стыки не разъезжались.
-
-        Bold/italic пока не поддерживаются — сегментация только по цвету.
-        """
+        # Разбиваем строку на сегменты одинакового цвета — так arcade.Text
+        # рисует меньше объектов и не страдает от лишних переключений цвета.
         segments = []
         cur_color = DEFAULT_COLOR
         buf = []
@@ -530,9 +569,7 @@ class DialogueBox:
                 seg_text,
                 round(x_screen + x_off_screen),
                 round(y_screen),
-                scale=s,
-                color=color,
-                anchor_x="left",
-                anchor_y="top",
+                scale=s, color=color,
+                anchor_x="left", anchor_y="top",
             )
             self.text_objects.append(t)
