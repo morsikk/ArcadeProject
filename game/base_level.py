@@ -22,6 +22,11 @@ class BaseLevel(arcade.View):
     DIALOGUE_MANAGER_CLASS = DialogueManager
     SKIP_INTERVAL = DIALOGUE_SKIP_INTERVAL
 
+    # Клавиши, которые считаются "подтверждением/пропуском" в диалоге.
+    _CONFIRM_KEYS = (arcade.key.Z, arcade.key.ENTER)
+    _SKIP_KEYS = (arcade.key.C,)
+    _CANCEL_KEYS = (arcade.key.X,)
+
     def __init__(self):
         super().__init__()
         self.window = arcade.get_window()
@@ -36,9 +41,7 @@ class BaseLevel(arcade.View):
 
         self.flags = LevelFlags()
 
-        self.map_data = None
-        if self.MAP_PATH:
-            self.map_data = MapData(self.MAP_PATH)
+        self.map_data = MapData(self.MAP_PATH) if self.MAP_PATH else None
 
         self.dialogue_box = DialogueBox(self.view_w, self.view_h)
         self.dialogue = self.DIALOGUE_MANAGER_CLASS(
@@ -59,6 +62,8 @@ class BaseLevel(arcade.View):
 
         self.dev_console.register("say", self._cmd_say)
         self.dev_console.register("player_color", self._cmd_player_color)
+
+    # ------------------------------------------------------------------ setup
 
     def create_player(self):
         player = Player()
@@ -94,10 +99,8 @@ class BaseLevel(arcade.View):
 
         viewport = arcade.LBWH(off_x, off_y, draw_w, draw_h)
         projection = arcade.LRBT(
-            -base_w / 2,
-            base_w / 2,
-            -base_h / 2,
-            base_h / 2,
+            -base_w / 2, base_w / 2,
+            -base_h / 2, base_h / 2,
         )
 
         self.world_camera.viewport = viewport
@@ -114,7 +117,6 @@ class BaseLevel(arcade.View):
     def _update_camera(self):
         half_w = self.view_w / 2
         half_h = self.view_h / 2
-
         cx, cy = self.player.position
 
         if self.map_data and self.map_data.pixel_width > self.view_w:
@@ -129,33 +131,36 @@ class BaseLevel(arcade.View):
 
         self.world_camera.position = (cx, cy)
 
+    # ------------------------------------------------------------------ input
+
     def _handle_dialogue_input(self, key, modifiers):
-        """
-        Обработка клавиш в активном диалоге.
-
-        Z/ENTER:
-          - идёт печать -> дописать текущую реплику;
-          - печать завершена -> перейти к следующей, начать её печать.
-          Если при этом зажат X, следующая реплика печатается мгновенно.
-
-        X:
-          - идёт печать -> дописать текущую реплику.
-          - после печати сам по себе ничего не переключает.
-
-        C:
-          - ускоренный пропуск реплик, основная логика в on_update.
-        """
         if not self.dialogue.active:
             return False
 
+        if self.dialogue_box.is_skip_locked():
+            return key in (
+                arcade.key.Z, arcade.key.ENTER,
+                arcade.key.X, arcade.key.C,
+            )
+
+        if self.dialogue_box.is_forced_paused():
+            if key == arcade.key.C:
+                self.dialogue_box.finish_typing(allow_forced_pause_skip=True)
+                self._skip_timer = 0.0
+                return True
+            return key in (
+                arcade.key.Z, arcade.key.ENTER,
+                arcade.key.X, arcade.key.C,
+            )
+
         if key == arcade.key.C:
-            self.dialogue_box.finish_typing()
+            self.dialogue_box.finish_typing(allow_forced_pause_skip=True)
             self._skip_timer = 0.0
             return True
 
         if key == arcade.key.X:
             if self.dialogue_box.typing:
-                self.dialogue_box.finish_typing()
+                self.dialogue_box.finish_typing(by_x=True)
             return True
 
         if key in (arcade.key.Z, arcade.key.ENTER):
@@ -165,7 +170,7 @@ class BaseLevel(arcade.View):
             else:
                 self.dialogue.advance()
                 if x_held and self.dialogue.active:
-                    self.dialogue_box.finish_typing()
+                    self.dialogue_box.finish_typing(by_x=True)
             return True
 
         return False
@@ -175,8 +180,7 @@ class BaseLevel(arcade.View):
             self.dev_console.toggle()
             return
         if self.dev_console.active:
-            if self.dev_console.on_key_press(key, modifiers):
-                return
+            self.dev_console.on_key_press(key, modifiers)
             return
 
         if key == arcade.key.F11:
@@ -195,7 +199,6 @@ class BaseLevel(arcade.View):
 
         if self._handle_dialogue_input(key, modifiers):
             return
-
         if self.dialogue.active:
             return
 
@@ -218,6 +221,8 @@ class BaseLevel(arcade.View):
     def on_resize(self, width, height):
         self._apply_scale()
 
+    # ------------------------------------------------------------------ movement
+
     def _get_direction(self):
         if arcade.key.UP in self.held_keys or arcade.key.W in self.held_keys:
             return 0, 1, 1
@@ -230,15 +235,12 @@ class BaseLevel(arcade.View):
         return 0, 0, self.player.direction
 
     def _facing_delta(self):
-        if self.player.direction == 0:
-            return 0, -1
-        if self.player.direction == 1:
-            return 0, 1
-        if self.player.direction == 2:
-            return -1, 0
-        if self.player.direction == 3:
-            return 1, 0
-        return 0, 0
+        return {
+            0: (0, -1),
+            1: (0, 1),
+            2: (-1, 0),
+            3: (1, 0),
+        }.get(self.player.direction, (0, 0))
 
     def _try_interact(self):
         if not self.map_data:
@@ -248,38 +250,30 @@ class BaseLevel(arcade.View):
         target = (col + dx, row + dy)
 
         dialogue_path = self.map_data.talkable_cells.get(target)
-        if dialogue_path:
-            started = self.dialogue.start(dialogue_path)
-            if started:
-                self.held_keys.clear()
-                self.player.is_moving = False
-                self.player.stop_walk()
+        if not dialogue_path:
+            return
+        if self.dialogue.start(dialogue_path):
+            self.held_keys.clear()
+            self.player.is_moving = False
+            self.player.stop_walk()
 
     def _try_start_step(self, dx, dy, direction):
         if not self.map_data:
             return False
         col, row = self.player.current_cell()
         ncol, nrow = col + dx, row + dy
-
         if not self.map_data.cell_is_free(ncol, nrow):
             return False
-
         self.player.start_move_to(ncol, nrow, direction)
         return True
+
+    # ------------------------------------------------------------------ update
 
     def on_update(self, delta_time):
         self.dev_console.update(delta_time)
 
         if self.dialogue.active:
-            if arcade.key.C in self.held_keys:
-                self.dialogue_box.finish_typing()
-                self._skip_timer += delta_time
-                if self._skip_timer >= self.SKIP_INTERVAL:
-                    self._skip_timer -= self.SKIP_INTERVAL
-                    self.dialogue.advance()
-                    if self.dialogue.active:
-                        self.dialogue_box.finish_typing()
-            self.dialogue_box.update(delta_time)
+            self._update_dialogue(delta_time)
             self.player.stop_walk()
             self.player.update_animation(delta_time)
             self._update_camera()
@@ -288,14 +282,13 @@ class BaseLevel(arcade.View):
         self.dialogue_box.update(delta_time)
 
         self.player.speed = self.dev_console.player_speed_mul
-
         self.player.set_running(arcade.key.X in self.held_keys)
 
         if self.player.is_moving:
             self.player.update_movement()
         else:
             dx, dy, direction = self._get_direction()
-            if dx != 0 or dy != 0:
+            if dx or dy:
                 self.player.set_direction(direction)
                 if not self._try_start_step(dx, dy, direction):
                     self.player.stop_walk()
@@ -303,9 +296,22 @@ class BaseLevel(arcade.View):
                 self.player.stop_walk()
 
         self.player.sync_sheet()
-
         self.player.update_animation(delta_time)
         self._update_camera()
+
+    def _update_dialogue(self, delta_time):
+        # Удержание C — ускоренный пропуск реплик с интервалом SKIP_INTERVAL.
+        if arcade.key.C in self.held_keys and not self.dialogue_box.is_skip_locked():
+            self.dialogue_box.finish_typing(allow_forced_pause_skip=True)
+            self._skip_timer += delta_time
+            if self._skip_timer >= self.SKIP_INTERVAL:
+                self._skip_timer -= self.SKIP_INTERVAL
+                self.dialogue.advance()
+                if self.dialogue.active:
+                    self.dialogue_box.finish_typing(allow_forced_pause_skip=True)
+        self.dialogue_box.update(delta_time)
+
+    # ------------------------------------------------------------------ draw
 
     def _draw_pixel_grid(self):
         vp = self.world_camera.viewport
@@ -342,6 +348,7 @@ class BaseLevel(arcade.View):
         self.ui_camera.use()
         self.dialogue_box.draw_plate()
 
+        # Текст диалога рисуется в default-камере, чтобы не зависеть от UI-скейла.
         self.window.default_camera.use()
         self.dialogue_box.draw_text()
 
@@ -350,10 +357,14 @@ class BaseLevel(arcade.View):
 
         self.dev_console.draw(self.window)
 
+    # ------------------------------------------------------------------ dev-консоль
+
     def _cmd_say(self, args=""):
         if args.strip().lower() in ("?", "help"):
             self.dev_console.log("usage: say <text>", color="green")
-            self.dev_console.log("displays a dialogue with the entered line", color="yellow")
+            self.dev_console.log(
+                "displays a dialogue with the entered line", color="yellow"
+            )
             return
 
         if not self.dev_console.dev_mode and self.dialogue.active:
@@ -365,11 +376,12 @@ class BaseLevel(arcade.View):
         text = args.strip()
         if not text:
             self.dev_console.log("usage: say <text>", color="green")
-            self.dev_console.log("displays a dialogue with the entered line", color="yellow")
+            self.dev_console.log(
+                "displays a dialogue with the entered line", color="yellow"
+            )
             return
 
-        started = self.dialogue.start_str(text)
-        if started:
+        if self.dialogue.start_str(text):
             self.held_keys.clear()
             self.player.is_moving = False
             self.player.stop_walk()

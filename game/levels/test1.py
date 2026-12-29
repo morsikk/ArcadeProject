@@ -1,7 +1,7 @@
 from paths import tiled
 
 from game.base_level import BaseLevel
-from game.gui.dialogue import DialogueManager
+from game.dialogue import DialogueManager
 
 
 class Test1DialogueManager(DialogueManager):

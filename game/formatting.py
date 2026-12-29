@@ -1,31 +1,19 @@
 import arcade
 
 COLORS = {
-    "red": arcade.color.RED,
-    "green": arcade.color.GREEN,
-    "blue": arcade.color.BLUE,
-    "yellow": arcade.color.YELLOW,
-    "orange": arcade.color.ORANGE,
-    "purple": arcade.color.PURPLE,
-    "white": arcade.color.WHITE,
-    "black": arcade.color.BLACK,
-    "gray": arcade.color.GRAY,
-    "cyan": arcade.color.CYAN,
-    "pink": arcade.color.PINK,
-    "brown": arcade.color.BROWN,
-    "r": arcade.color.RED,
-    "g": arcade.color.GREEN,
-    "b": arcade.color.BLUE,
-    "y": arcade.color.YELLOW,
-    "w": arcade.color.WHITE,
-    "k": arcade.color.BLACK,
+    "red": arcade.color.RED, "green": arcade.color.GREEN,
+    "blue": arcade.color.BLUE, "yellow": arcade.color.YELLOW,
+    "orange": arcade.color.ORANGE, "purple": arcade.color.PURPLE,
+    "white": arcade.color.WHITE, "black": arcade.color.BLACK,
+    "gray": arcade.color.GRAY, "cyan": arcade.color.CYAN,
+    "pink": arcade.color.PINK, "brown": arcade.color.BROWN,
+    "r": arcade.color.RED, "g": arcade.color.GREEN,
+    "b": arcade.color.BLUE, "y": arcade.color.YELLOW,
+    "w": arcade.color.WHITE, "k": arcade.color.BLACK,
 }
 
 DEFAULT_COLOR = arcade.color.WHITE
 ESCAPE_CHAR = "|"
-
-STYLE_FLAGS = {"bold", "italic"}
-CLOSABLE_TAGS = {"color", "bold", "italic"}
 
 
 def resolve_color(value):
@@ -36,10 +24,12 @@ def resolve_color(value):
         v = v[1:]
     if len(v) == 6:
         try:
-            r = int(v[0:2], 16)
-            g = int(v[2:4], 16)
-            b = int(v[4:6], 16)
-            return (r, g, b, 255)
+            return (
+                int(v[0:2], 16),
+                int(v[2:4], 16),
+                int(v[4:6], 16),
+                255,
+            )
         except ValueError:
             return None
     return None
@@ -73,43 +63,31 @@ class Style:
         return hash((self.color, self.bold, self.italic))
 
 
-def _apply_tag_args(style: Style, args: list[str]):
-    """
-    Применяет аргументы тега к стилю на месте.
-    Пример: ["color:red", "bold", "italic"].
-    Возвращает True, если хотя бы одно поле изменилось.
-    """
+def _apply_tag_args(style, args):
     changed = False
     for arg in args:
         arg = arg.strip()
         if not arg:
             continue
-
         if ":" in arg:
             key, _, value = arg.partition(":")
-            key = key.strip().lower()
-            value = value.strip()
-            if key == "color":
+            if key.strip().lower() == "color":
                 c = resolve_color(value)
                 if c is not None and c != style.color:
                     style.color = c
                     changed = True
             continue
-
         low = arg.lower()
-        if low == "bold":
-            if not style.bold:
-                style.bold = True
-                changed = True
-        elif low == "italic":
-            if not style.italic:
-                style.italic = True
-                changed = True
+        if low == "bold" and not style.bold:
+            style.bold = True
+            changed = True
+        elif low == "italic" and not style.italic:
+            style.italic = True
+            changed = True
     return changed
 
 
-def _reset_style_arg(style: Style, name: str):
-    """Сбрасывает одно поле стиля по имени (используется в тегах вида [/color])."""
+def _reset_style_arg(style, name):
     name = name.strip().lower()
     if name == "color":
         style.color = DEFAULT_COLOR
@@ -123,31 +101,77 @@ def _reset_style_arg(style: Style, name: str):
     return False
 
 
+def _parse_pause_tag(raw_tag):
+    """
+    Поддерживаемые формы:
+        [pause]                -> (1.0, False)
+        [pause=<float>]        -> (<float>, False)
+        [pause:forced]         -> (1.0, True)
+        [pause=<float>:forced] -> (<float>, True)
+    Возвращает None, если тег не является pause-тегом.
+    """
+    low = raw_tag.lower()
+    if not low.startswith("pause"):
+        return None
+    rest = raw_tag[5:].strip()
+    if rest == "":
+        return (1.0, False)
+
+    if rest.startswith("="):
+        body = rest[1:].strip()
+        forced = False
+        if ":" in body:
+            seconds_str, _, tail = body.partition(":")
+            if tail.strip().lower() != "forced":
+                return None
+            forced = True
+        else:
+            seconds_str = body
+        try:
+            seconds = float(seconds_str.strip())
+        except ValueError:
+            return None
+        return (seconds, forced) if seconds >= 0 else None
+
+    if rest.startswith(":"):
+        if rest[1:].strip().lower() == "forced":
+            return (1.0, True)
+        return None
+
+    return None
+
+
 def parse_formatting(text):
     """
-    Разбирает размеченный текст и возвращает (clean_text, format_map).
+    Разбирает размеченный текст и возвращает
+        (clean_text, format_map, pause_map, forced_reply)
 
-    format_map содержит только символы, чей стиль отличается от дефолтного.
-
-    Поддерживаются два синтаксиса:
-      - теги в квадратных скобках: [color:red;bold]...[/], [/color], [/bold], [/italic]
-      - устаревший escape-формат через '|': |c-red|, |r|, '||' для литерала '|'
-
-    Вложенные теги работают через стек состояний: [/] возвращает к предыдущему
-    состоянию, [/color] сбрасывает только цвет и обновляет вершину стека.
+    clean_text  : текст без тегов (для отображения)
+    format_map  : {индекс_символа_в_clean: Style}
+    pause_map   : {индекс_символа_в_clean: (seconds, forced)}
+    forced_reply: True, если в тексте встретился тег [forced]
     """
     clean = []
     format_map = {}
+    pause_map = {}
+    forced_reply = False
     cur = Style()
     stack = [cur.copy()]
     i = 0
     n = len(text)
 
-    def _emit(ch):
+    def emit(ch):
         idx = len(clean)
         clean.append(ch)
         if not cur.is_default():
             format_map[idx] = cur.copy()
+
+    def add_pause(idx, seconds, forced):
+        prev = pause_map.get(idx)
+        if prev is None:
+            pause_map[idx] = (seconds, forced)
+        else:
+            pause_map[idx] = (max(prev[0], seconds), prev[1] or forced)
 
     while i < n:
         ch = text[i]
@@ -155,28 +179,32 @@ def parse_formatting(text):
         if ch == "[":
             end = text.find("]", i + 1)
             if end == -1:
-                _emit(ch)
+                emit(ch)
                 i += 1
                 continue
 
-            raw_tag = text[i + 1 : end].strip()
+            raw_tag = text[i + 1:end].strip()
             i = end + 1
 
+            if raw_tag.lower() == "forced":
+                forced_reply = True
+                continue
+
+            pause = _parse_pause_tag(raw_tag)
+            if pause is not None:
+                add_pause(len(clean), *pause)
+                continue
+
             if raw_tag == "/":
-                if len(stack) > 1:
-                    cur = stack.pop()
-                else:
-                    cur = Style()
+                cur = stack.pop() if len(stack) > 1 else Style()
                 continue
 
             if raw_tag.startswith("/"):
-                name = raw_tag[1:]
-                _reset_style_arg(cur, name)
+                _reset_style_arg(cur, raw_tag[1:])
                 stack[-1] = cur.copy()
                 continue
 
             args = [a for a in raw_tag.split(";") if a.strip()]
-
             probe = cur.copy()
             if _apply_tag_args(probe, args):
                 stack.append(cur.copy())
@@ -185,23 +213,23 @@ def parse_formatting(text):
 
         if ch == ESCAPE_CHAR:
             if i + 1 >= n:
-                _emit(ch)
+                emit(ch)
                 i += 1
                 continue
 
             nxt = text[i + 1]
             if nxt == ESCAPE_CHAR:
-                _emit(ESCAPE_CHAR)
+                emit(ESCAPE_CHAR)
                 i += 2
                 continue
 
             end = text.find(ESCAPE_CHAR, i + 1)
             if end == -1:
-                _emit(ch)
+                emit(ch)
                 i += 1
                 continue
 
-            tag = text[i + 1 : end]
+            tag = text[i + 1:end]
             i = end + 1
             if not tag:
                 continue
@@ -221,7 +249,7 @@ def parse_formatting(text):
                 stack = [cur.copy()]
             continue
 
-        _emit(ch)
+        emit(ch)
         i += 1
 
-    return "".join(clean), format_map
+    return "".join(clean), format_map, pause_map, forced_reply

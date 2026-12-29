@@ -51,5 +51,17 @@
                 ]
             ]
         ]
+    },
+    "RockMighty": {
+        "dialogues": [
+            [
+                [
+                    "[forced]ДАЖЕ НЕ ПЫТАЙСЯ ПРОПУСТИТЬ МЕНЯ, МАЛЫШ"
+                ],
+                [
+                    "[color:yellow]РАЗ[pause=3.0:forced]ДВА[pause=2.0]ТРИ"
+                ]
+            ]
+        ]
     }
 }

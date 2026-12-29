@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<map version="1.10" tiledversion="1.12.2" orientation="orthogonal" renderorder="right-down" width="30" height="30" tilewidth="16" tileheight="16" infinite="0" nextlayerid="7" nextobjectid="4">
+<map version="1.10" tiledversion="1.12.2" orientation="orthogonal" renderorder="right-down" width="30" height="30" tilewidth="16" tileheight="16" infinite="0" nextlayerid="7" nextobjectid="5">
  <tileset firstgid="1" source="../Tilesets/Paths.tsx"/>
  <tileset firstgid="17" source="../Tilesets/Grass.tsx"/>
  <tileset firstgid="33" source="../Tilesets/Rocks.tsx"/>
@@ -16,12 +16,12 @@
  </layer>
  <layer id="3" name="objects" width="30" height="30">
   <data encoding="base64" compression="zlib">
-   eJzt0EENAAAIxDCs4N8kXxxwIa2CZVUZ+jpgSWr5xFcAAMgy+XQAZA==
+   eJzt0LkRADAIwDBWYf8ladOn4DlpAp8jZsjugMeklku2fN3SCQAAvwpkDgCF
   </data>
  </layer>
  <layer id="4" name="collision" width="30" height="30">
   <data encoding="base64" compression="zlib">
-   eJzt0EENAAAIxDAs4d8cXxxwIa2CZVUZ+jpgSWr5xFcAAMgyXCEAlA==
+   eJzt0LkRADAIwDBWYv/laNOn4DlpAp8jZsjugMeklku2fN3SCQAAvwp2ewDF
   </data>
  </layer>
  <objectgroup id="6" name="utility">
@@ -38,6 +38,11 @@
   <object id="3" gid="50" x="146.375" y="45.5" width="12.25" height="11.5">
    <properties>
     <property name="dialogue_path" value="Rock3"/>
+   </properties>
+  </object>
+  <object id="4" gid="50" x="274" y="109.5" width="11.75" height="10.75">
+   <properties>
+    <property name="dialogue_path" value="RockMighty"/>
    </properties>
   </object>
  </objectgroup>
