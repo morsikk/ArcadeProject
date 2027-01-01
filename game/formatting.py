@@ -1,19 +1,29 @@
 import arcade
 
 COLORS = {
-    "red": arcade.color.RED, "green": arcade.color.GREEN,
-    "blue": arcade.color.BLUE, "yellow": arcade.color.YELLOW,
-    "orange": arcade.color.ORANGE, "purple": arcade.color.PURPLE,
-    "white": arcade.color.WHITE, "black": arcade.color.BLACK,
-    "gray": arcade.color.GRAY, "cyan": arcade.color.CYAN,
-    "pink": arcade.color.PINK, "brown": arcade.color.BROWN,
-    "r": arcade.color.RED, "g": arcade.color.GREEN,
-    "b": arcade.color.BLUE, "y": arcade.color.YELLOW,
-    "w": arcade.color.WHITE, "k": arcade.color.BLACK,
+    "red": arcade.color.RED,
+    "green": arcade.color.GREEN,
+    "blue": arcade.color.BLUE,
+    "yellow": arcade.color.YELLOW,
+    "orange": arcade.color.ORANGE,
+    "purple": arcade.color.PURPLE,
+    "white": arcade.color.WHITE,
+    "black": arcade.color.BLACK,
+    "lgray": arcade.color.LIGHT_GRAY,
+    "cyan": arcade.color.CYAN,
+    "pink": arcade.color.PINK,
+    "brown": arcade.color.BROWN,
+    "r": arcade.color.RED,
+    "g": arcade.color.GREEN,
+    "b": arcade.color.BLUE,
+    "y": arcade.color.YELLOW,
+    "w": arcade.color.WHITE,
+    "k": arcade.color.BLACK,
 }
 
 DEFAULT_COLOR = arcade.color.WHITE
 ESCAPE_CHAR = "|"
+BACKSLASH_ESCAPE = "\\"
 
 
 def resolve_color(value):
@@ -176,14 +186,29 @@ def parse_formatting(text):
     while i < n:
         ch = text[i]
 
+        # --- экранирование обратным слэшем ---
+        if ch == BACKSLASH_ESCAPE:
+            if i + 1 >= n:
+                emit(ch)
+                i += 1
+                continue
+            nxt = text[i + 1]
+            if nxt in ("[", "]", "|", "\\"):
+                emit(nxt)
+                i += 2
+                continue
+            emit(ch)
+            i += 1
+            continue
+
         if ch == "[":
-            end = text.find("]", i + 1)
+            end = _find_closing(text, i + 1, "]")
             if end == -1:
                 emit(ch)
                 i += 1
                 continue
 
-            raw_tag = text[i + 1:end].strip()
+            raw_tag = text[i + 1 : end].strip()
             i = end + 1
 
             if raw_tag.lower() == "forced":
@@ -223,13 +248,13 @@ def parse_formatting(text):
                 i += 2
                 continue
 
-            end = text.find(ESCAPE_CHAR, i + 1)
+            end = _find_closing(text, i + 1, ESCAPE_CHAR)
             if end == -1:
                 emit(ch)
                 i += 1
                 continue
 
-            tag = text[i + 1:end]
+            tag = text[i + 1 : end]
             i = end + 1
             if not tag:
                 continue
@@ -253,3 +278,16 @@ def parse_formatting(text):
         i += 1
 
     return "".join(clean), format_map, pause_map, forced_reply
+
+def _find_closing(text, start, closing):
+    """Ищет closing начиная с start, пропуская экранированные символы \\X."""
+    i = start
+    n = len(text)
+    while i < n:
+        if text[i] == BACKSLASH_ESCAPE and i + 1 < n:
+            i += 2
+            continue
+        if text[i] == closing:
+            return i
+        i += 1
+    return -1
