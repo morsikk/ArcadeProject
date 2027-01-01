@@ -17,10 +17,14 @@ class Test1DialogueManager(DialogueManager):
     def dialog_index_for(self, dialogue_path):
         if dialogue_path == "Rock2":
             return 1 if self.flags.get("talked_rock3") else 0
+        elif dialogue_path == "Rock1":
+            return 1 if self.flags.get("talked_rock1") else 0
         return 0
 
     def on_dialogue_started(self, dialogue_path):
-        if dialogue_path == "Rock2":
+        if dialogue_path == "Rock1":
+            self.flags.set("talked_rock1", True)
+        elif dialogue_path == "Rock2":
             self.flags.set("talked_rock2", True)
         elif dialogue_path == "Rock3":
             if self.flags.get("talked_rock2"):
