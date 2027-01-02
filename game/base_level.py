@@ -45,7 +45,7 @@ class BaseLevel(arcade.View):
 
         self.dialogue_box = DialogueBox(self.view_w, self.view_h)
         self.dialogue = self.DIALOGUE_MANAGER_CLASS(
-            self._level_name(), self.flags, box=self.dialogue_box
+            self._level_name(), self.flags, box=self.dialogue_box, level=self
         )
 
         self.player = self.create_player()
@@ -99,8 +99,10 @@ class BaseLevel(arcade.View):
 
         viewport = arcade.LBWH(off_x, off_y, draw_w, draw_h)
         projection = arcade.LRBT(
-            -base_w / 2, base_w / 2,
-            -base_h / 2, base_h / 2,
+            -base_w / 2,
+            base_w / 2,
+            -base_h / 2,
+            base_h / 2,
         )
 
         self.world_camera.viewport = viewport
@@ -139,8 +141,10 @@ class BaseLevel(arcade.View):
 
         if self.dialogue_box.is_skip_locked():
             return key in (
-                arcade.key.Z, arcade.key.ENTER,
-                arcade.key.X, arcade.key.C,
+                arcade.key.Z,
+                arcade.key.ENTER,
+                arcade.key.X,
+                arcade.key.C,
             )
 
         if self.dialogue_box.is_forced_paused():
@@ -149,8 +153,10 @@ class BaseLevel(arcade.View):
                 self._skip_timer = 0.0
                 return True
             return key in (
-                arcade.key.Z, arcade.key.ENTER,
-                arcade.key.X, arcade.key.C,
+                arcade.key.Z,
+                arcade.key.ENTER,
+                arcade.key.X,
+                arcade.key.C,
             )
 
         if key == arcade.key.C:
@@ -273,6 +279,7 @@ class BaseLevel(arcade.View):
         self.dev_console.update(delta_time)
 
         if self.dialogue.active:
+            self.dialogue.update(delta_time)          # ← [next] и [func=...]
             self._update_dialogue(delta_time)
             self.player.stop_walk()
             self.player.update_animation(delta_time)

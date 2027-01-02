@@ -27,10 +27,25 @@ class DialogueBox:
     CHARS_PER_SEC = 40.0
     SOUND_VOLUME = DIALOGUE_SOUND_VOLUME
 
+    NEXT_DELAY = 0.05
+
     VOWEL_SOUND_MAP = {
-        "а": "A", "о": "O", "у": "U", "и": "I", "э": "E", "ы": "Y",
-        "е": "E", "ё": "O", "ю": "U", "я": "A",
-        "a": "E", "o": "O", "u": "U", "i": "I", "e": "E", "y": "Y",
+        "а": "A",
+        "о": "O",
+        "у": "U",
+        "и": "I",
+        "э": "E",
+        "ы": "Y",
+        "е": "E",
+        "ё": "O",
+        "ю": "U",
+        "я": "A",
+        "a": "E",
+        "o": "O",
+        "u": "U",
+        "i": "I",
+        "e": "E",
+        "y": "Y",
     }
 
     def __init__(self, view_w, view_h):
@@ -54,6 +69,8 @@ class DialogueBox:
         self._raw_text = ""
         self._raw_format_map = {}
         self._raw_pause_map = {}
+        self._raw_next_map = set()
+        self._raw_func_map = {}
         self._raw_forced_reply = False
 
         self._full_lines = []
@@ -73,6 +90,15 @@ class DialogueBox:
         self._pause_forced = False
         self._pause_triggered = set()
         self._forced_reply = False
+
+        self._next_map = set()
+        self._next_triggered = set()
+        self._next_requested = False
+        self._next_delay_remaining = 0.0
+
+        self._func_map = {}
+        self._func_triggered = set()
+        self._pending_func_calls = []
 
     def _calibrate_font(self):
         real_h = round(self.text_renderer.content_height(self.FONT_SIZE))
@@ -110,8 +136,12 @@ class DialogueBox:
         self._width_cache.clear()
         if self.visible:
             self._prepare_text(
-                self._raw_text, self._raw_format_map,
-                self._raw_pause_map, self._raw_forced_reply,
+                self._raw_text,
+                self._raw_format_map,
+                self._raw_pause_map,
+                self._raw_forced_reply,
+                self._raw_next_map,
+                self._raw_func_map,
             )
             self._visible_lines = list(self._full_lines)
             self._typing = False
@@ -119,14 +149,22 @@ class DialogueBox:
             self._pause_forced = False
             self._rebuild_text()
 
-    def show(self, text, format_map=None, pause_map=None, forced_reply=False):
+    def show(self, text, format_map=None, pause_map=None, forced_reply=False,
+             next_map=None, func_map=None):
         self.visible = True
         self._raw_text = text
         self._raw_format_map = format_map or {}
         self._raw_pause_map = pause_map or {}
+        self._raw_next_map = next_map or set()
+        self._raw_func_map = func_map or {}
         self._raw_forced_reply = bool(forced_reply)
         self._prepare_text(
-            text, self._raw_format_map, self._raw_pause_map, self._raw_forced_reply
+            text,
+            self._raw_format_map,
+            self._raw_pause_map,
+            self._raw_forced_reply,
+            self._raw_next_map,
+            self._raw_func_map,
         )
         self._start_typing()
 
@@ -147,15 +185,36 @@ class DialogueBox:
             if not allow_forced_pause_skip:
                 return False
 
+        # --- прогоняем оставшиеся позиции: [func] и [next] ---
+        next_fired = False
+        start = self._print_pos
+        end = len(self._flat)
+
+        for pos in range(start, end):
+            if pos in self._func_map and pos not in self._func_triggered:
+                self._func_triggered.add(pos)
+                for call_str in self._func_map[pos]:
+                    self._pending_func_calls.append(call_str)
+
+            if pos in self._next_map and pos not in self._next_triggered:
+                self._next_triggered.add(pos)
+                next_fired = True
+
+        # --- завершаем печать ---
         self._typing = False
         self._print_pos = self._print_total
         self._buffer = 0
         self._pending = []
         self._pause_remaining = 0.0
         self._pause_forced = False
+        self._next_delay_remaining = 0.0
         self._visible_lines = list(self._full_lines)
         self._rebuild_text()
         self._play_sound_key("base")
+
+        if next_fired:
+            self._next_requested = True
+
         return True
 
     def has_forced_pause_ahead(self):
@@ -176,10 +235,44 @@ class DialogueBox:
     def is_skip_locked(self):
         return self._forced_reply and self._typing
 
+    @property
+    def next_requested(self):
+        """True, если сработал тег [next] — менеджер должен переключить реплику."""
+        return self._next_requested
+
+    def consume_next_request(self):
+        """Сбрасывает флаг [next] после обработки менеджером."""
+        self._next_requested = False
+
+    @property
+    def pending_func_calls(self):
+        """Список строк вида '_spawn_monster(Zombie())', накопленных с прошлого чтения."""
+        return self._pending_func_calls
+
+    def clear_pending_func_calls(self):
+        self._pending_func_calls = []
+
     # ------------------------------------------------------------------ update
 
     def update(self, delta_time):
         if not self.visible or not self._typing:
+            return
+
+        # --- микро-пауза перед [next] ---
+        if self._next_delay_remaining > 0.0:
+            self._next_delay_remaining -= delta_time
+            if self._next_delay_remaining > 0.0:
+                return
+            self._next_delay_remaining = 0.0
+            # пауза истекла — переключаем реплику
+            self._typing = False
+            self._buffer = 0
+            self._pending = []
+            self._pause_remaining = 0.0
+            self._pause_forced = False
+            self._visible_lines = list(self._full_lines)
+            self._rebuild_text()
+            self._next_requested = True
             return
 
         if self._pause_remaining > 0.0:
@@ -193,6 +286,8 @@ class DialogueBox:
         changed = False
 
         while self._char_timer >= 1.0 and self._print_pos < self._print_total:
+            self._process_position_events()
+
             if self._try_start_pause():
                 self._rebuild_text()
                 return
@@ -226,11 +321,29 @@ class DialogueBox:
             self._print_pos >= self._print_total
             and not self._pending
             and self._pause_remaining <= 0.0
+            and self._next_delay_remaining <= 0.0
         ):
             self._typing = False
 
         if changed:
             self._rebuild_text()
+
+    def _process_position_events(self):
+        """
+        Вызывается перед печатью символа в позиции _print_pos.
+        [func=...] выполняется сразу; [next] ставит микро-паузу,
+        после которой менеджер переключит реплику.
+        """
+        pos = self._print_pos
+
+        if pos in self._func_map and pos not in self._func_triggered:
+            self._func_triggered.add(pos)
+            for call_str in self._func_map[pos]:
+                self._pending_func_calls.append(call_str)
+
+        if pos in self._next_map and pos not in self._next_triggered:
+            self._next_triggered.add(pos)
+            self._next_delay_remaining = self.NEXT_DELAY
 
     def _try_start_pause(self):
         """Возвращает True, если в текущей позиции стартовала пауза."""
@@ -266,9 +379,12 @@ class DialogueBox:
 
     # ------------------------------------------------------------------ text prep
 
-    def _prepare_text(self, text, format_map=None, pause_map=None, forced_reply=False):
+    def _prepare_text(self, text, format_map=None, pause_map=None,
+                      forced_reply=False, next_map=None, func_map=None):
         format_map = format_map or {}
         pause_map = pause_map or {}
+        next_map = next_map or set()
+        func_map = func_map or {}
 
         self._forced_reply = bool(forced_reply)
         self._full_lines, self._line_styles = self._wrap_text(text, format_map)
@@ -288,21 +404,58 @@ class DialogueBox:
                     self._char_styles[(li, ci)] = st
                 clean_pos += 1
 
-        # Паузы заданы в координатах исходного clean-текста; переносим их
-        # на индексы "плоского" списка, пропуская пробелы и переносы строк.
-        adjusted = {}
+        def _remap_index_map(index_map):
+            out = {}
+            for cidx, val in index_map.items():
+                j = cidx
+                while j not in clean_to_flat and j < len(text):
+                    j += 1
+                if j in clean_to_flat:
+                    target = clean_to_flat[j]
+                elif self._flat:
+                    target = len(self._flat) - 1
+                else:
+                    continue
+                out.setdefault(target, []).extend(
+                    val if isinstance(val, list) else [val]
+                )
+            return out
+
+        def _remap_index_set(index_set):
+            out = set()
+            for cidx in index_set:
+                j = cidx
+                while j not in clean_to_flat and j < len(text):
+                    j += 1
+                if j in clean_to_flat:
+                    out.add(clean_to_flat[j])
+                elif self._flat:
+                    out.add(len(self._flat) - 1)
+            return out
+
+        # Паузы: значения — (seconds, forced)
+        adjusted_pause = {}
         for cidx, val in pause_map.items():
             j = cidx
             while j not in clean_to_flat and j < len(text):
                 j += 1
             if j in clean_to_flat:
-                adjusted[clean_to_flat[j]] = val
+                adjusted_pause[clean_to_flat[j]] = val
             elif self._flat:
-                adjusted[len(self._flat) - 1] = val
-        self._pause_map = adjusted
+                adjusted_pause[len(self._flat) - 1] = val
+        self._pause_map = adjusted_pause
+
+        self._next_map = _remap_index_set(next_map)
+        self._func_map = _remap_index_map(func_map)
+
         self._pause_triggered = set()
+        self._next_triggered = set()
+        self._func_triggered = set()
         self._pause_remaining = 0.0
         self._pause_forced = False
+        self._next_requested = False
+        self._next_delay_remaining = 0.0
+        self._pending_func_calls = []
 
         self._print_total = sum(1 for (ch, _, _) in self._flat if ch != " ")
         self._print_pos = 0
@@ -318,6 +471,9 @@ class DialogueBox:
         self._pause_remaining = 0.0
         self._pause_forced = False
         self._pause_triggered = set()
+        self._next_triggered = set()
+        self._func_triggered = set()
+        self._next_delay_remaining = 0.0
         self._visible_lines = ["" for _ in self._full_lines]
         self._rebuild_text()
 
@@ -354,8 +510,7 @@ class DialogueBox:
 
     def _plate_h(self):
         text_h = (
-            self.MAX_LINES * self.LINE_HEIGHT
-            + (self.MAX_LINES - 1) * self.LINE_SPACING
+            self.MAX_LINES * self.LINE_HEIGHT + (self.MAX_LINES - 1) * self.LINE_SPACING
         )
         return text_h + 2 * self.PADDING_Y + 2 * self.panel.cell
 
@@ -366,8 +521,12 @@ class DialogueBox:
 
     def _available_text_width(self):
         _, _, inner_w, _ = self.panel.inner_rect(
-            0, 0, self._plate_w(), self._plate_h(),
-            pad_x=self.PADDING_X, pad_y=self.PADDING_Y,
+            0,
+            0,
+            self._plate_w(),
+            self._plate_h(),
+            pad_x=self.PADDING_X,
+            pad_y=self.PADDING_Y,
         )
         return max(1, inner_w - 6)
 
@@ -395,10 +554,13 @@ class DialogueBox:
         if cached is not None:
             return cached
         t = arcade.Text(
-            text, 0, 0,
+            text,
+            0,
+            0,
             font_name=self.text_renderer.font,
             font_size=self.text_renderer.font_size * rs,
-            anchor_x="left", anchor_y="top",
+            anchor_x="left",
+            anchor_y="top",
         )
         w = t.content_width
         self._width_cache[key] = w
@@ -525,8 +687,12 @@ class DialogueBox:
 
         tx_game = x + self.PADDING_X + self.panel.cell
         ty_game = (
-            y + h - self.PADDING_Y - self.panel.cell
-            - self.LINE_SPACING / 2 + self.TEXT_Y_OFFSET
+            y
+            + h
+            - self.PADDING_Y
+            - self.panel.cell
+            - self.LINE_SPACING / 2
+            + self.TEXT_Y_OFFSET
         )
 
         tx_screen = round(screen_cx + tx_game * s)
@@ -569,7 +735,9 @@ class DialogueBox:
                 seg_text,
                 round(x_screen + x_off_screen),
                 round(y_screen),
-                scale=s, color=color,
-                anchor_x="left", anchor_y="top",
+                scale=s,
+                color=color,
+                anchor_x="left",
+                anchor_y="top",
             )
             self.text_objects.append(t)
