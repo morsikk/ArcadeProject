@@ -79,8 +79,8 @@ def _apply_tag_args(style, args):
         arg = arg.strip()
         if not arg:
             continue
-        if ":" in arg:
-            key, _, value = arg.partition(":")
+        if "=" in arg:
+            key, _, value = arg.partition("=")
             if key.strip().lower() == "color":
                 c = resolve_color(value)
                 if c is not None and c != style.color:
@@ -116,8 +116,8 @@ def _parse_pause_tag(raw_tag):
     Поддерживаемые формы:
         [pause]                -> (1.0, False)
         [pause=<float>]        -> (<float>, False)
-        [pause:forced]         -> (1.0, True)
-        [pause=<float>:forced] -> (<float>, True)
+        [pause=forced]         -> (1.0, True)
+        [pause=<float>=forced] -> (<float>, True)
     Возвращает None, если тег не является pause-тегом.
     """
     low = raw_tag.lower()
@@ -130,23 +130,22 @@ def _parse_pause_tag(raw_tag):
     if rest.startswith("="):
         body = rest[1:].strip()
         forced = False
-        if ":" in body:
-            seconds_str, _, tail = body.partition(":")
-            if tail.strip().lower() != "forced":
-                return None
+        parts = body.split("=")
+        if len(parts) == 2 and parts[1].strip().lower() == "forced":
             forced = True
+            seconds_str = parts[0]
+        elif len(parts) == 1:
+            seconds_str = parts[0]
         else:
-            seconds_str = body
+            return None
         try:
             seconds = float(seconds_str.strip())
         except ValueError:
             return None
         return (seconds, forced) if seconds >= 0 else None
 
-    if rest.startswith(":"):
-        if rest[1:].strip().lower() == "forced":
-            return (1.0, True)
-        return None
+    if rest.lower() == "forced":
+        return (1.0, True)
 
     return None
 
@@ -154,16 +153,20 @@ def _parse_pause_tag(raw_tag):
 def parse_formatting(text):
     """
     Разбирает размеченный текст и возвращает
-        (clean_text, format_map, pause_map, forced_reply)
+        (clean_text, format_map, pause_map, forced_reply, next_map, func_map)
 
     clean_text  : текст без тегов (для отображения)
     format_map  : {индекс_символа_в_clean: Style}
     pause_map   : {индекс_символа_в_clean: (seconds, forced)}
     forced_reply: True, если в тексте встретился тег [forced]
+    next_map    : set индексов clean-текста, где стоит тег [next]
+    func_map    : {индекс_символа_в_clean: [строки вызовов функций]}
     """
     clean = []
     format_map = {}
     pause_map = {}
+    next_map = set()
+    func_map = {}
     forced_reply = False
     cur = Style()
     stack = [cur.copy()]
@@ -210,16 +213,32 @@ def parse_formatting(text):
 
             raw_tag = text[i + 1 : end].strip()
             i = end + 1
+            low = raw_tag.lower()
 
-            if raw_tag.lower() == "forced":
+            # --- [forced] ---
+            if low == "forced":
                 forced_reply = True
                 continue
 
+            # --- [next] ---
+            if low == "next":
+                next_map.add(len(clean))
+                continue
+
+            # --- [func=...] ---
+            if low.startswith("func="):
+                body = raw_tag[5:].strip()
+                if body:
+                    func_map.setdefault(len(clean), []).append(body)
+                continue
+
+            # --- [pause...] ---
             pause = _parse_pause_tag(raw_tag)
             if pause is not None:
                 add_pause(len(clean), *pause)
                 continue
 
+            # --- закрывающие / стилевые теги ---
             if raw_tag == "/":
                 cur = stack.pop() if len(stack) > 1 else Style()
                 continue
@@ -277,7 +296,15 @@ def parse_formatting(text):
         emit(ch)
         i += 1
 
-    return "".join(clean), format_map, pause_map, forced_reply
+    return (
+        "".join(clean),
+        format_map,
+        pause_map,
+        forced_reply,
+        next_map,
+        func_map,
+    )
+
 
 def _find_closing(text, start, closing):
     """Ищет closing начиная с start, пропуская экранированные символы \\X."""

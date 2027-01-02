@@ -37,3 +37,6 @@ class Test1(BaseLevel):
     MAP_PATH = tiled("TestLevels/test1.tmx")
     START_CELL = (1, 28)
     DIALOGUE_MANAGER_CLASS = Test1DialogueManager
+
+    def _func_tag_test(self, text:str):
+        print(text)
