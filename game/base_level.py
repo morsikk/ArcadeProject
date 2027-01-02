@@ -9,7 +9,8 @@ from settings import (
     DIALOGUE_SKIP_INTERVAL,
 )
 
-from .gui import DialogueBox, DialogueManager
+from .ui import DialogueBox, DialogueManager
+from .ui.choice_box import ChoiceBox
 from .console import DevConsole, get_console
 from .flags import LevelFlags
 from .map_data import MapData
@@ -44,8 +45,13 @@ class BaseLevel(arcade.View):
         self.map_data = MapData(self.MAP_PATH) if self.MAP_PATH else None
 
         self.dialogue_box = DialogueBox(self.view_w, self.view_h)
+        self.choice_box = ChoiceBox(self.view_w, self.view_h)
         self.dialogue = self.DIALOGUE_MANAGER_CLASS(
-            self._level_name(), self.flags, box=self.dialogue_box, level=self
+            self._level_name(),
+            self.flags,
+            box=self.dialogue_box,
+            level=self,
+            choice_box=self.choice_box,
         )
 
         self.player = self.create_player()
@@ -62,6 +68,7 @@ class BaseLevel(arcade.View):
 
         self.dev_console.register("say", self._cmd_say)
         self.dev_console.register("player_color", self._cmd_player_color)
+        self.dev_console.register("choice", self._cmd_choice)
 
     # ------------------------------------------------------------------ setup
 
@@ -112,6 +119,7 @@ class BaseLevel(arcade.View):
         self.ui_camera.position = (0, 0)
 
         self.dialogue_box.set_scale(scale, offset=(off_x, off_y))
+        self.choice_box.set_scale(scale, offset=(off_x, off_y))
 
         self.window.set_mouse_visible(not self.window.fullscreen)
         self._update_camera()
@@ -135,9 +143,27 @@ class BaseLevel(arcade.View):
 
     # ------------------------------------------------------------------ input
 
+    def _handle_choice_input(self, key):
+        """
+        Выбор ответа: непропускаем, перехватывает ввод целиком.
+        Возвращает True, если клавиша обработана.
+        """
+        if not self.dialogue.choice_active:
+            return False
+
+        result = self.dialogue.choice_box.handle_key(key)
+        if result is not None:
+            self.dialogue.on_choice_made(result)
+            self.on_choice_made(result)
+        return True
+
     def _handle_dialogue_input(self, key, modifiers):
         if not self.dialogue.active:
             return False
+
+        # выбор обрабатывается отдельно и раньше всего
+        if self.dialogue.choice_active:
+            return self._handle_choice_input(key)
 
         if self.dialogue_box.is_skip_locked():
             return key in (
@@ -227,6 +253,16 @@ class BaseLevel(arcade.View):
     def on_resize(self, width, height):
         self._apply_scale()
 
+    # ------------------------------------------------------------------ choice hook
+
+    def on_choice_made(self, index):
+        """
+        Хук уровня: вызывается после подтверждения выбора.
+        index: 0 — первый вариант, 1 — второй.
+        Переопределяй в конкретном уровне, если нужны флаги/спавн и т.п.
+        """
+        pass
+
     # ------------------------------------------------------------------ movement
 
     def _get_direction(self):
@@ -279,7 +315,13 @@ class BaseLevel(arcade.View):
         self.dev_console.update(delta_time)
 
         if self.dialogue.active:
-            self.dialogue.update(delta_time)          # ← [next] и [func=...]
+            self.dialogue.update(delta_time)  # ← [next] и [func=...]
+            if self.dialogue.choice_active:
+                # выбор непропускаем: обычный диалог не обновляем
+                self.player.stop_walk()
+                self.player.update_animation(delta_time)
+                self._update_camera()
+                return
             self._update_dialogue(delta_time)
             self.player.stop_walk()
             self.player.update_animation(delta_time)
@@ -354,10 +396,12 @@ class BaseLevel(arcade.View):
 
         self.ui_camera.use()
         self.dialogue_box.draw_plate()
+        self.choice_box.draw_plate()
 
-        # Текст диалога рисуется в default-камере, чтобы не зависеть от UI-скейла.
+        # Текст рисуется в default-камере, чтобы не зависеть от UI-скейла.
         self.window.default_camera.use()
         self.dialogue_box.draw_text()
+        self.choice_box.draw_text()
 
         if self.dev_console.show_grid:
             self._draw_pixel_grid()
@@ -374,10 +418,8 @@ class BaseLevel(arcade.View):
             )
             return
 
-        if not self.dev_console.dev_mode and self.dialogue.active:
-            self.dev_console.log(
-                "say is only available outside dialogue [yellow](enable dev mode to bypass)[/]",
-            )
+        if not self.dev_console.dev_mode:
+            self.dev_console.log("dev mode required", color="red")
             return
 
         text = args.strip()
@@ -429,3 +471,27 @@ class BaseLevel(arcade.View):
             self.dev_console.log(f"player color = #{hex_str}")
         except Exception as e:
             self.dev_console.log(f"error: {e}", color="red")
+
+    def _cmd_choice(self, args=""):
+        if args.strip().lower() in ("?", "help"):
+            self.dev_console.log("usage: choice <A>; <B>", color="green")
+            self.dev_console.log("shows a choice box with two options", color="yellow")
+            return
+
+        if not self.dev_console.dev_mode:
+            self.dev_console.log("dev mode required", color="red")
+            return
+
+        options = DevConsole.parse_choice_args(args)
+        if options is None or len(options) < 2:
+            self.dev_console.log("usage: choice <A>; <B>", color="green")
+            self.dev_console.log("shows a choice box with two options", color="yellow")
+            return
+
+        if not self.dialogue.start_choice(options):
+            self.dev_console.log("failed to start choice", color="red")
+            return
+
+        self.held_keys.clear()
+        self.player.is_moving = False
+        self.player.stop_walk()

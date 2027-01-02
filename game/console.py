@@ -1,7 +1,7 @@
 import re
 
 import arcade
-from .gui.text import PixelText
+from .ui.text import PixelText
 from paths import font
 
 
@@ -132,6 +132,7 @@ class DevConsole:
             self.log(f"player_speed_mul = {self.player_speed_mul}", color="green")
         else:
             self.log("dev mode required", color="red")
+            
 
     def register(self, name: str, fn):
         self._commands[name.lower()] = fn
@@ -158,6 +159,19 @@ class DevConsole:
         if pos < len(text):
             segments.append((text[pos:], stack[-1]))
         return segments or [("", base_color)]
+
+    @staticmethod
+    def parse_choice_args(args):
+        """
+        Разбирает аргументы команды choice.
+        Синтаксис:  choice <вариант1>; <вариант2>
+        Возвращает список строк (минимум 2) или None, если аргументов мало.
+        """
+        parts = [p.strip() for p in args.split(";")]
+        parts = [p for p in parts if p]
+        if len(parts) < 2:
+            return None
+        return parts[:2]
 
     def log(self, message: str, color=None):
         """

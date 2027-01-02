@@ -38,5 +38,5 @@ class Test1(BaseLevel):
     START_CELL = (1, 28)
     DIALOGUE_MANAGER_CLASS = Test1DialogueManager
 
-    def _func_tag_test(self, text:str):
+    def _func_tag_test(self, text: str):
         print(text)
